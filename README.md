@@ -1,6 +1,6 @@
 # SQL Genius
 
-SQL Genius is a local application that converts natural-language questions into SQLite queries, validates the generated SQL for safety, and executes it against a sample sales database.
+SQL Genius is a local application that converts natural-language questions into SQLite queries, validates the generated SQL for safety, executes it against a sample sales database, and explains the result in plain English.
 
 The database is already populated. `sales.db` contains 100 customers, 10 products, 500 orders, and 500 payments, dated January 1, 2026, through October 31, 2026.
 
@@ -20,7 +20,7 @@ The database is already populated. `sales.db` contains 100 customers, 10 product
 | `verify_safety.py` | Tests SQL validation using 10 unsafe queries |
 | `requirements.txt` | Required Python packages |
 | `data/` | Readable copies of database totals |
-| `docs/prompts.md` | Explanation of the prompts |
+| `docs/prompts.md` | Explanation of the SQL prompt and the result-explanation prompt |
 | `docs/data.md` | Database tables, totals, and example answers |
 
 ## Requirements
@@ -44,104 +44,86 @@ Open PowerShell or a terminal and run:
 
 ```bash
 ollama pull qwen2.5-coder:3b
-```
-
-### 3. Install Python dependencies
-
+3. Install Python dependencies
 Navigate to the SQL Genius project folder:
 
-```bash
-cd sql-genius
-```
 
+cd sql-genius
 Install the required packages:
 
-```bash
+
 python -m pip install -r requirements.txt
-```
+4. Run the application
 
-### 4. Run the application
-
-```bash
 streamlit run app.py
-```
-
 The application will open in your browser.
 
-**Note:** SQL Genius uses the local Ollama endpoint at `http://localhost:11434` and the `qwen2.5-coder:3b` model. The Streamlit interface can open without Ollama, but SQL generation requires Ollama to be running and the model to be available.
+Note: SQL Genius uses the local Ollama endpoint at http://localhost:11434 and the qwen2.5-coder:3b model. The Streamlit interface can open without Ollama, but SQL generation requires Ollama to be running and the model to be available.
 
-## Questions to Try
+Questions to Try
+These are examples of questions supported by the application. The results below were calculated directly from sales.db.
 
-These are examples of questions supported by the application. The results below were calculated directly from `sales.db`.
+Question	Result
+What is the total profit?
+$103,698.22
+How many orders are there?
+500
+What are the total sales for each region?
+South: $217,370; East: $123,595; North: $96,345; West: $94,085
+Which product generated the highest total sales?
+Laptop: $167,200
+Which payment method is used most frequently?
+PayPal: 109 payments
+Which customers have placed more than 5 orders?
+39 customers
+How It Works
+The application reads the database schema, including table and column names.
+It builds a prompt containing the schema, SQL generation rules, and the user's question.
+Ollama generates a SQLite query.
+SQLGlot validates that the query contains a single supported read-only statement and uses only authorized tables: orders, customers, products, and payments.
+SQLite executes the query in read-only mode and returns at most 100 rows.
+A second Ollama call reads the question, the SQL that ran, and the rows that came back, then writes a short plain-English explanation. It is told not to invent numbers.
+The application shows that explanation, the generated SQL, and the result table.
+No database rows are sent when the SQL is generated. Only the rows that query returned are sent for the explanation. In this dataset, "last month" means October 2026, from 2026-10-01 up to but not including 2026-11-01.
 
-| Question | Result |
-|---|---|
-| What is the total profit? | $103,698.22 |
-| How many orders are there? | 500 |
-| What are the total sales for each region? | South: $217,370; East: $123,595; North: $96,345; West: $94,085 |
-| Which product generated the highest total sales? | Laptop: $167,200 |
-| Which payment method is used most frequently? | PayPal: 109 payments |
-| Which customers have placed more than 5 orders? | 39 customers |
-
-## How It Works
-
-1. The application reads the database schema, including table and column names.
-2. It builds a prompt containing the schema, SQL generation rules, and the user's question.
-3. Ollama generates a SQLite query.
-4. SQLGlot validates that the query contains a single supported read-only statement and uses only authorized tables: `orders`, `customers`, `products`, and `payments`.
-5. SQLite executes the query in read-only mode.
-6. The application displays the generated SQL, results, and a natural-language explanation. Results are limited to 100 rows.
-
-The database rows are not sent to Ollama; the model receives the schema and question to generate SQL.
-
-## Testing and Evaluation
-
+Testing and Evaluation
 Run the extended evaluation:
 
-```bash
-python evaluate_extended.py
-```
 
+python evaluate_extended.py
 This script evaluates 15 natural-language questions against expected database results.
 
 Run the SQL safety tests:
 
-```bash
-python verify_safety.py
-```
 
+python verify_safety.py
 This script checks whether unsafe queries, such as unauthorized table access, data modification statements, and invalid SQL, are rejected.
 
 Run the prompt comparison experiment:
 
-```bash
+
 python prompt_experiment.py
-```
+This compares a basic prompt with a schema-aware prompt and saves the results to prompt_experiment_results.csv.
 
-This compares a basic prompt with a schema-aware prompt and saves the results to `prompt_experiment_results.csv`.
+Latest Test Results
+Test	Result
+Extended SQL evaluation
+15/15 passed
+SQL safety tests
+10/10 passed
+Basic prompt experiment
+1/5 passed
+Schema-aware prompt experiment
+5/5 passed
+These results reflect the latest test runs on the current sample database.
 
-### Latest Test Results
-
-| Test | Result |
-|---|---:|
-| Extended SQL evaluation | 15/15 passed |
-| SQL safety tests | 10/10 passed |
-| Basic prompt experiment | 1/5 passed |
-| Schema-aware prompt experiment | 5/5 passed |
-
-*These results reflect the latest test runs on the current sample database.*
-
-## Rebuild the Database
-
+Rebuild the Database
 To recreate the database, run:
 
-```bash
-python setup_db.py
-```
 
+python setup_db.py
 The setup script is designed to be safe to run again without adding duplicate customer, product, or order records.
 
-## Documentation
-
-- `docs/prompts.md` – Prompt design and SQL generation rules.
-- `docs/data.md` – Database schema, sample data, and expected results.
+Documentation
+docs/prompts.md – SQL prompt, explanation prompt, and safety rules.
+docs/data.md – Database schema, sample data, and expected results.
