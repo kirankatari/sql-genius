@@ -18,6 +18,8 @@ ALLOWED_TABLES = {
     "payments"
 }
 
+MAX_ROWS = 100
+
 session = requests.Session()
 
 
@@ -104,12 +106,11 @@ COLUMN MEANINGS:
 
 def generate_sql(question):
     """
-    Ollama receives only:
-    1. User question
-    2. Database schema
+    Generate SQL using Ollama.
 
-    No actual database records or query results
-    are sent to Ollama.
+    Only the user's question and database schema
+    are sent to Ollama. No database records
+    or query results are sent.
     """
 
     schema = get_schema()
@@ -121,6 +122,7 @@ Generate exactly one valid SQLite SELECT query
 to answer the user's question.
 
 RULES:
+
 1. Use only the provided tables and columns.
 2. Use correct JOIN relationships.
 3. Never invent table or column names.
@@ -136,7 +138,47 @@ RULES:
 12. Use COUNT() to count records.
 13. Use GROUP BY for grouped results.
 14. Use ORDER BY and LIMIT for top or bottom results.
-15. Return only SQL without Markdown or explanations.
+
+REGIONAL SALES RULES:
+
+15. When the question asks for total sales in a
+    specific region, use orders.region in the
+    WHERE condition.
+
+16. When the question asks for total sales for
+    each region, use orders.region in GROUP BY.
+
+17. When the question asks which region generated
+    the highest or lowest sales, group by orders.region.
+
+18. Never use customers.region to calculate
+    order sales by region unless the question
+    explicitly asks about customers' regions.
+
+19. Do not JOIN customers just to calculate
+    sales using orders.region.
+
+20. Use customers.region only for questions
+    specifically about customer locations,
+    customer demographics or customers' regions.
+
+DATE RANGE AND RELATIVE DATE RULES:
+
+21. The orders dataset covers 1 January 2026
+    through 31 October 2026, inclusive.
+22. Interpret "last month" as October 2026,
+    because October 2026 is the most recent
+    complete month in this dataset.
+23. For "last month", filter the relevant date
+    column from 2026-10-01 inclusive to
+    2026-11-01 exclusive.
+
+OTHER RULES:
+
+24. For questions about customer details,
+    use the customers table.
+
+25. Return only SQL without Markdown or explanations.
 
 DATABASE SCHEMA:
 {schema}
@@ -175,6 +217,10 @@ def execute_sql(sql):
 
     Only authorized physical database tables
     are allowed.
+
+    Returns:
+        columns: List of column names
+        rows: Maximum 100 result rows
     """
 
     # 1. Parse SQL using SQLGlot
@@ -201,10 +247,7 @@ def execute_sql(sql):
             "Only SELECT queries are allowed."
         )
 
-    # 4. Identify physical tables using SQLGlot scopes.
-    # CTE references are represented as Scope objects,
-    # while actual database tables are represented as Table objects.
-
+    # 4. Identify physical tables using SQLGlot scopes
     tables = set()
 
     for scope in traverse_scope(tree):
@@ -246,8 +289,18 @@ def execute_sql(sql):
             item[0] for item in cursor.description
         ]
 
-        # Fetch maximum 100 rows
-        rows = cursor.fetchmany(100)
+        # Fetch one extra row to detect truncation
+        fetched_rows = cursor.fetchmany(MAX_ROWS + 1)
+
+        # Keep only the first 100 rows
+        rows = fetched_rows[:MAX_ROWS]
+
+        if len(fetched_rows) > MAX_ROWS:
+            print(
+                f"Warning: Results contain more than "
+                f"{MAX_ROWS} rows. Only the first "
+                f"{MAX_ROWS} rows are returned."
+            )
 
     print(
         f"SQL execution time: "
@@ -263,7 +316,7 @@ def execute_sql(sql):
 
 if __name__ == "__main__":
 
-    question = "What is the total profit?"
+    question = "What are the total sales for each region?"
 
     try:
 

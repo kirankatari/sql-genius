@@ -4,7 +4,10 @@ import pandas as pd
 import sqlite3
 import time
 from datetime import datetime
-from sql_engine import generate_sql, execute_sql
+import json
+from sql_engine import generate_sql, execute_sql, ask_ollama
+
+MAX_DISPLAY_ROWS = 100
 
 # --------------------------------------------------
 # PAGE CONFIGURATION
@@ -305,6 +308,42 @@ def get_database_schema():
     return schema
 
 
+def explain_results(question, sql, columns, rows):
+    """Explain the executed query using only its question, SQL, and returned rows."""
+
+    # Include column names with each returned row so the model can interpret
+    # the values. No additional database records or schema are sent.
+    returned_rows = [
+        dict(zip(columns, row))
+        for row in rows
+    ]
+
+    prompt = f"""
+You are a careful data analyst explaining the result of a SQL query in plain English.
+
+Use ONLY the user's question, the SQL statement, and the rows actually returned below.
+Do not use outside knowledge or assume facts that are not shown in these inputs.
+Do not invent, estimate, or add any numbers that do not appear in the returned rows.
+Do not claim that a value is the highest, lowest, most common, or a total unless the
+question/SQL and returned rows support that conclusion.
+If the returned rows are empty, clearly say that no matching records were returned.
+Explain what the result means in 1-3 concise sentences. Avoid describing SQL syntax.
+
+USER QUESTION:
+{question}
+
+EXECUTED SQL:
+{sql}
+
+ROWS ACTUALLY RETURNED (JSON; column names are the keys):
+{json.dumps(returned_rows, ensure_ascii=False, default=str)}
+
+Plain-English explanation:
+"""
+
+    return ask_ollama(prompt, max_tokens=180)
+
+
 # --------------------------------------------------
 # SESSION STATE
 # --------------------------------------------------
@@ -493,6 +532,14 @@ if page == "Query Studio":
                         st.write("02 · Validating and executing SQL query")
                         columns, rows = execute_sql(sql)
 
+                        # execute_sql currently returns at most 100 rows.
+                        # If exactly 100 are returned, additional rows may exist.
+                        truncated = len(rows) >= MAX_DISPLAY_ROWS
+                        st.write("03 · Explaining the returned results")
+                        explanation = explain_results(
+                            question, sql, columns, rows
+                        )
+
                         elapsed = time.perf_counter() - total_start
 
                         status.update(
@@ -506,6 +553,8 @@ if page == "Query Studio":
                         "sql": sql,
                         "columns": columns,
                         "rows": rows,
+                        "explanation": explanation,
+                        "truncated": truncated,
                         "time": elapsed,
                         "timestamp": datetime.now().strftime(
                             "%d %b %Y, %I:%M:%S %p"
@@ -589,6 +638,12 @@ if page == "Query Studio":
         )
 
         st.markdown("""
+        <div class="panel-title">✧ NATURAL LANGUAGE EXPLANATION</div>
+        """, unsafe_allow_html=True)
+
+        st.info(result.get("explanation", "Explanation is not available."))
+
+        st.markdown("""
         <div class="panel-title">01 / GENERATED SQL</div>
         """, unsafe_allow_html=True)
 
@@ -608,6 +663,13 @@ if page == "Query Studio":
 
         with c:
             st.metric("Execution Time", f"{result['time']:.2f} sec")
+
+        if result.get("truncated", False):
+            st.warning(
+                f"The SQL engine displays a maximum of {MAX_DISPLAY_ROWS} rows. "
+                "These results may be truncated; additional matching rows might exist. "
+                "Refine your question or add filters to narrow the results."
+            )
 
         st.markdown("""
         <div class="panel-title">03 / RESULTS EXPLORER</div>
@@ -668,6 +730,14 @@ elif page == "Query History":
 
                 st.markdown("**Generated SQL**")
                 st.code(item["sql"], language="sql")
+
+                st.markdown("**Natural-language explanation**")
+                st.info(item.get("explanation", "Explanation is not available."))
+
+                if item.get("truncated", False):
+                    st.warning(
+                        f"The displayed results may be truncated at {MAX_DISPLAY_ROWS} rows."
+                    )
 
                 st.markdown("**Execution details**")
                 st.write(f"Rows returned: {len(item['rows'])}")

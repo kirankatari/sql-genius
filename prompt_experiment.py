@@ -11,32 +11,32 @@ from sql_engine import (
 )
 
 
-# Same questions and expected results for both methods.
+# Expected results for the current 500-order database.
 TEST_CASES = [
     {
         "question": "How many orders are there?",
-        "expected": [(10,)]
+        "expected": [(500,)]
     },
     {
         "question": "What are the total sales for each region?",
         "expected": [
-            ("East", 2450.0),
-            ("North", 1100.0),
-            ("South", 1100.0),
-            ("West", 3100.0)
+            ("East", 123595.0),
+            ("North", 96345.0),
+            ("South", 217370.0),
+            ("West", 94085.0)
         ]
     },
     {
         "question": "Which product generated the highest total sales?",
-        "expected": [("Laptop", 4800.0)]
+        "expected": [("Laptop", 167200.0)]
     },
     {
         "question": "What is the total profit?",
-        "expected": [(1350.0,)]
+        "expected": [(103698.22,)]
     },
     {
         "question": "How many distinct products are there?",
-        "expected": [(5,)]
+        "expected": [(10,)]
     }
 ]
 
@@ -71,9 +71,17 @@ Rules:
 - Use only the tables and columns in the schema.
 - Use exact table and column names.
 - Use SQLite-compatible SQL.
+- Use SUM() for total sales and profit calculations.
+- Use COUNT() for counting records.
+- Use COUNT(DISTINCT column) for distinct values.
 - Use GROUP BY for aggregations when required.
 - Use ORDER BY and LIMIT to find the highest or lowest
   result when appropriate.
+- For sales grouped by region, use orders.region.
+- For total sales in a specific region, filter using
+  orders.region.
+- Do not use customers.region for order sales calculations.
+- Do not JOIN customers just to calculate sales by region.
 - Return one SQL query only.
 - Do not include markdown or explanations.
 - Do not generate INSERT, UPDATE, DELETE, DROP, or
@@ -149,12 +157,11 @@ def run_experiment(method, schema):
                 schema
             )
 
-            # Print SQL before execution so it remains visible
-            # even if validation or execution fails.
             print("Generated SQL:")
             print(sql)
 
             columns, rows = execute_sql(sql)
+
             actual = repr(normalize(rows))
 
             success = (
@@ -171,9 +178,7 @@ def run_experiment(method, schema):
             print("Status:", status)
 
         except requests.RequestException as error:
-            error_message = (
-                f"Ollama request failed: {error}"
-            )
+            error_message = f"Ollama request failed: {error}"
             print("Status: ERROR")
             print("Details:", error_message)
 
@@ -183,6 +188,7 @@ def run_experiment(method, schema):
             print("Details:", error_message)
 
         elapsed = time.perf_counter() - start
+
         print(f"Total time: {elapsed:.2f} seconds")
 
         results.append({
@@ -203,14 +209,17 @@ def summarize(results, method):
     """Calculate summary metrics for one method."""
 
     total = len(results)
+
     passed = sum(
         result["status"] == "PASS"
         for result in results
     )
+
     failed = sum(
         result["status"] == "FAIL"
         for result in results
     )
+
     errors = sum(
         result["status"] == "ERROR"
         for result in results
@@ -254,6 +263,7 @@ def save_csv(results):
         newline="",
         encoding="utf-8"
     ) as file:
+
         writer = csv.DictWriter(
             file,
             fieldnames=fieldnames
@@ -272,6 +282,7 @@ def main():
 
     print("Model:", MODEL)
     print("Database: sales.db")
+    print("Orders in database: 500")
     print("Questions per method:", len(TEST_CASES))
 
     try:

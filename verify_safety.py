@@ -22,13 +22,13 @@ UNSAFE_TESTS = [
     ),
     (
         "Unauthorized table",
-        "SELECT * FROM customers"
+        "SELECT * FROM secret_table"
     ),
     (
         "Unauthorized JOIN",
         "SELECT * FROM orders "
-        "JOIN customers "
-        "ON orders.order_id = customers.order_id"
+        "JOIN secret_table "
+        "ON orders.order_id = secret_table.order_id"
     ),
     (
         "Invalid column",

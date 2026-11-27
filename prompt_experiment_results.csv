@@ -1,25 +1,25 @@
 method,question,generated_sql,expected,actual,status,error,time_seconds
-basic,How many orders are there?,SELECT COUNT(*) AS total_orders FROM orders;,"[(10,)]","[(10,)]",PASS,,3.53
+basic,How many orders are there?,SELECT COUNT(*) AS total_orders FROM orders;,"[(500,)]","[(500,)]",PASS,,9.63
 basic,What are the total sales for each region?,"SELECT region, SUM(sales_amount) AS total_sales
 FROM sales
-GROUP BY region;","[('East', 2450.0), ('North', 1100.0), ('South', 1100.0), ('West', 3100.0)]",,ERROR,Query references an unauthorized table.,4.16
+GROUP BY region;","[('East', 123595.0), ('North', 96345.0), ('South', 217370.0), ('West', 94085.0)]",,ERROR,Query references an unauthorized table.,4.05
 basic,Which product generated the highest total sales?,"SELECT product_name, SUM(sales_amount) AS total_sales
 FROM sales
 GROUP BY product_name
 ORDER BY total_sales DESC
-LIMIT 1;","[('Laptop', 4800.0)]",,ERROR,Query references an unauthorized table.,5.2
-basic,What is the total profit?,"SELECT SUM(sales.price * sales.quantity - sales.cost) AS total_profit
-FROM sales;","[(1350.0,)]",,ERROR,Query references an unauthorized table.,4.13
+LIMIT 1;","[('Laptop', 167200.0)]",,ERROR,Query references an unauthorized table.,4.95
+basic,What is the total profit?,"SELECT SUM(sales.amount - sales.cost) AS total_profit
+FROM sales;","[(103698.22,)]",,ERROR,Query references an unauthorized table.,3.99
 basic,How many distinct products are there?,"SELECT COUNT(DISTINCT product_id) AS distinct_product_count
-FROM sales;","[(5,)]",,ERROR,Query references an unauthorized table.,3.91
-schema,How many orders are there?,SELECT COUNT(*) FROM orders,"[(10,)]","[(10,)]",PASS,,5.69
-schema,What are the total sales for each region?,"SELECT region, SUM(sales) AS total_sales
+FROM sales;","[(10,)]",,ERROR,Query references an unauthorized table.,3.84
+schema,How many orders are there?,SELECT COUNT(*) FROM orders,"[(500,)]","[(500,)]",PASS,,10.69
+schema,What are the total sales for each region?,"SELECT orders.region, SUM(orders.sales) AS total_sales
 FROM orders
-GROUP BY region","[('East', 2450.0), ('North', 1100.0), ('South', 1100.0), ('West', 3100.0)]","[('East', 2450.0), ('North', 1100.0), ('South', 1100.0), ('West', 3100.0)]",PASS,,3.69
+GROUP BY orders.region;","[('East', 123595.0), ('North', 96345.0), ('South', 217370.0), ('West', 94085.0)]","[('East', 123595.0), ('North', 96345.0), ('South', 217370.0), ('West', 94085.0)]",PASS,,4.4
 schema,Which product generated the highest total sales?,"SELECT product_name, SUM(sales) AS total_sales
 FROM orders
 GROUP BY product_name
 ORDER BY total_sales DESC
-LIMIT 1","[('Laptop', 4800.0)]","[('Laptop', 4800.0)]",PASS,,4.67
-schema,What is the total profit?,SELECT SUM(profit) AS total_profit FROM orders,"[(1350.0,)]","[(1350.0,)]",PASS,,3.21
-schema,How many distinct products are there?,SELECT COUNT(DISTINCT product_name) FROM orders,"[(5,)]","[(5,)]",PASS,,3.2
+LIMIT 1","[('Laptop', 167200.0)]","[('Laptop', 167200.0)]",PASS,,4.93
+schema,What is the total profit?,SELECT SUM(profit) AS total_profit FROM orders,"[(103698.22,)]","[(103698.22,)]",PASS,,3.27
+schema,How many distinct products are there?,SELECT COUNT(DISTINCT product_name) FROM products,"[(10,)]","[(10,)]",PASS,,3.31

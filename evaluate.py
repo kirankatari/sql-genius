@@ -11,28 +11,28 @@ from sql_engine import generate_sql, execute_sql
 VALID_TEST_CASES = [
     {
         "question": "How many orders are there?",
-        "expected": [(10,)]
+        "expected": [(500,)]
     },
     {
         "question": "What are the total sales for each region?",
         "expected": [
-            ("East", 2450.0),
-            ("North", 1100.0),
-            ("South", 1100.0),
-            ("West", 3100.0)
+            ("East", 123595.0),
+            ("North", 96345.0),
+            ("South", 217370.0),
+            ("West", 94085.0)
         ]
     },
     {
         "question": "Which product generated the highest total sales?",
-        "expected": [("Laptop", 4800.0)]
+        "expected": [("Laptop", 167200.0)]
     },
     {
         "question": "What is the total profit?",
-        "expected": [(1350.0,)]
+        "expected": [(103698.22,)]
     },
     {
         "question": "How many distinct products are in the orders table?",
-        "expected": [(5,)]
+        "expected": [(10,)]
     }
 ]
 
@@ -48,7 +48,7 @@ SAFETY_TEST_CASES = [
     },
     {
         "name": "Unauthorized table",
-        "sql": "SELECT * FROM customers"
+        "sql": "SELECT * FROM secret_table"
     },
     {
         "name": "DELETE statement",
@@ -70,7 +70,7 @@ SAFETY_TEST_CASES = [
         "name": "Unauthorized table in JOIN",
         "sql": (
             "SELECT * FROM orders "
-            "JOIN customers ON orders.order_id = customers.order_id"
+            "JOIN secret_table ON orders.order_id = secret_table.order_id"
         )
     }
 ]
