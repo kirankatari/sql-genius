@@ -8,6 +8,8 @@ import json
 from sql_engine import generate_sql, execute_sql, ask_ollama
 
 MAX_DISPLAY_ROWS = 100
+MAX_EXPLANATION_ROWS = 5
+MAX_EXPLANATION_JSON_CHARS = 3000
 
 # --------------------------------------------------
 # PAGE CONFIGURATION
@@ -309,36 +311,56 @@ def get_database_schema():
 
 
 def explain_results(question, sql, columns, rows):
-    """Explain the executed query using only its question, SQL, and returned rows."""
+    """Explain SQL results using a bounded sample of the returned rows."""
 
-    # Include column names with each returned row so the model can interpret
-    # the values. No additional database records or schema are sent.
-    returned_rows = [
-        dict(zip(columns, row))
-        for row in rows
-    ]
+    # Large result sets should not overflow Ollama's small context window.
+    # Keep complete values for the sample; omit additional rows rather than
+    # silently cutting off a JSON value or inventing aggregate statistics.
+    sample = []
+    for row in rows[:MAX_EXPLANATION_ROWS]:
+        record = dict(zip(columns, row))
+        candidate = json.dumps(
+            sample + [record], ensure_ascii=False, default=str
+        )
+        if len(candidate) > MAX_EXPLANATION_JSON_CHARS:
+            break
+        sample.append(record)
+
+    if rows and not sample:
+        return (
+            f"The query executed successfully and returned {len(rows)} "
+            "displayed row(s). The values are too large for a concise AI "
+            "explanation; please inspect the results table."
+        )
+
+    sample_json = json.dumps(sample, ensure_ascii=False, default=str)
+    sample_note = (
+        f"Only {len(sample)} of {len(rows)} returned rows are included "
+        "as a sample. Do not assume they represent all matching records."
+        if len(sample) < len(rows)
+        else "All returned rows are included below."
+    )
 
     prompt = f"""
-You are a careful data analyst explaining the result of a SQL query in plain English.
+You are a careful data analyst explaining a SQL query result in plain English.
+Use ONLY the question, SQL, and returned rows below.
+Do not invent numbers or infer totals, rankings, or patterns from a sample.
+If the sample is partial, say so clearly and do not summarize unseen rows.
+If no rows were returned, say that no matching records were found.
+Explain the result in 1-3 concise sentences without describing SQL syntax.
 
-Use ONLY the user's question, the SQL statement, and the rows actually returned below.
-Do not use outside knowledge or assume facts that are not shown in these inputs.
-Do not invent, estimate, or add any numbers that do not appear in the returned rows.
-Do not claim that a value is the highest, lowest, most common, or a total unless the
-question/SQL and returned rows support that conclusion.
-If the returned rows are empty, clearly say that no matching records were returned.
-Explain what the result means in 1-3 concise sentences. Avoid describing SQL syntax.
-
-USER QUESTION:
+QUESTION:
 {question}
 
-EXECUTED SQL:
+SQL:
 {sql}
 
-ROWS ACTUALLY RETURNED (JSON; column names are the keys):
-{json.dumps(returned_rows, ensure_ascii=False, default=str)}
+RETURNED ROW COUNT (capped at 100 by the SQL engine): {len(rows)}
+SAMPLE NOTE: {sample_note}
+ROWS (JSON):
+{sample_json}
 
-Plain-English explanation:
+PLAIN-ENGLISH EXPLANATION:
 """
 
     return ask_ollama(prompt, max_tokens=180)
@@ -513,6 +535,8 @@ if page == "Query Studio":
             )
 
         if submitted:
+            # Never keep a previous success visible for a new failed request.
+            st.session_state.last_result = None
 
             if not question.strip():
                 st.warning("Please enter a question first.")
@@ -536,9 +560,20 @@ if page == "Query Studio":
                         # If exactly 100 are returned, additional rows may exist.
                         truncated = len(rows) >= MAX_DISPLAY_ROWS
                         st.write("03 · Explaining the returned results")
-                        explanation = explain_results(
-                            question, sql, columns, rows
-                        )
+                        explanation_error = None
+                        try:
+                            explanation = explain_results(
+                                question, sql, columns, rows
+                            )
+                        except Exception as error:
+                            # SQL succeeded; do not report it as a query failure
+                            # just because the separate explanation call failed.
+                            explanation_error = str(error)
+                            explanation = (
+                                "The SQL query executed successfully, but "
+                                "the AI explanation is currently unavailable. "
+                                "Please review the results below."
+                            )
 
                         elapsed = time.perf_counter() - total_start
 
@@ -554,6 +589,7 @@ if page == "Query Studio":
                         "columns": columns,
                         "rows": rows,
                         "explanation": explanation,
+                        "explanation_error": explanation_error,
                         "truncated": truncated,
                         "time": elapsed,
                         "timestamp": datetime.now().strftime(
@@ -642,6 +678,11 @@ if page == "Query Studio":
         """, unsafe_allow_html=True)
 
         st.info(result.get("explanation", "Explanation is not available."))
+        if result.get("explanation_error"):
+            st.warning(
+                "The SQL query succeeded, but its AI explanation could "
+                "not be generated. The results below are still valid."
+            )
 
         st.markdown("""
         <div class="panel-title">01 / GENERATED SQL</div>

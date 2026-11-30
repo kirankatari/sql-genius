@@ -1,45 +1,45 @@
 test_id,question,generated_sql,expected,actual,status,failure_reason,error,response_time_seconds
-1,How many orders are there?,SELECT COUNT(*) FROM orders,"[(500,)]","[(500,)]",PASS,,,3.0
-2,What is the total sales?,SELECT SUM(sales) AS total_sales FROM orders,"[(531395.0,)]","[(531395.0,)]",PASS,,,1.27
-3,What is the total profit?,SELECT SUM(profit) AS total_profit FROM orders,"[(103698.22,)]","[(103698.22,)]",PASS,,,1.25
-4,How many distinct products are there?,SELECT COUNT(DISTINCT product_name) FROM products,"[(10,)]","[(10,)]",PASS,,,1.35
-5,Which product generated the highest total sales?,"SELECT products.product_name, SUM(orders.sales) AS total_sales
-FROM orders
-JOIN products ON orders.product_name = products.product_name
-GROUP BY products.product_name
+1,How many orders are there?,SELECT COUNT(*) FROM orders,"[(500,)]","[(500,)]",PASS,,,3.14
+2,What is the total sales?,SELECT SUM(sales) AS total_sales FROM orders,"[(531395.0,)]","[(531395.0,)]",PASS,,,1.39
+3,What is the total profit?,SELECT SUM(profit) FROM orders,"[(103698.22,)]","[(103698.22,)]",PASS,,,1.19
+4,How many distinct products are there?,SELECT COUNT(DISTINCT product_name) FROM products,"[(10,)]","[(10,)]",PASS,,,1.53
+5,Which product generated the highest total sales?,"SELECT p.product_name, SUM(o.sales) AS total_sales
+FROM orders o
+JOIN products p ON o.product_name = p.product_name
+GROUP BY p.product_name
 ORDER BY total_sales DESC
-LIMIT 1","[('Laptop', 167200.0)]","[('Laptop', 167200.0)]",PASS,,,4.17
+LIMIT 1;","[('Laptop', 167200.0)]","[('Laptop', 167200.0)]",PASS,,,5.04
 6,Which region generated the highest total sales?,"SELECT orders.region, SUM(orders.sales) AS total_sales
 FROM orders
 GROUP BY orders.region
 ORDER BY total_sales DESC
-LIMIT 1;","[('South', 217370.0)]","[('South', 217370.0)]",PASS,,,3.42
+LIMIT 1;","[('South', 217370.0)]","[('South', 217370.0)]",PASS,,,3.78
 7,What are the total sales for each region?,"SELECT orders.region, SUM(orders.sales) AS total_sales
 FROM orders
-GROUP BY orders.region;","[('East', 123595.0), ('North', 96345.0), ('South', 217370.0), ('West', 94085.0)]","[('East', 123595.0), ('North', 96345.0), ('South', 217370.0), ('West', 94085.0)]",PASS,,,2.67
-8,What is the average sales value per order?,SELECT AVG(sales) AS average_sales FROM orders,"[(1062.79,)]","[(1062.79,)]",PASS,,,1.38
+GROUP BY orders.region;","[('East', 123595.0), ('North', 96345.0), ('South', 217370.0), ('West', 94085.0)]","[('East', 123595.0), ('North', 96345.0), ('South', 217370.0), ('West', 94085.0)]",PASS,,,3.05
+8,What is the average sales value per order?,SELECT AVG(sales) AS average_sales_per_order FROM orders,"[(1062.79,)]","[(1062.79,)]",PASS,,,1.71
 9,What are the total sales for Laptop?,"SELECT SUM(orders.sales) AS total_sales
 FROM orders
 JOIN products ON orders.product_name = products.product_name
-WHERE products.product_name = 'Laptop'","[(167200.0,)]","[(167200.0,)]",PASS,,,3.29
+WHERE products.product_name = 'Laptop'","[(167200.0,)]","[(167200.0,)]",PASS,,,3.52
 10,What are the total sales in the East region?,"SELECT SUM(orders.sales) AS total_sales
 FROM orders
-WHERE orders.region = 'East'","[(123595.0,)]","[(123595.0,)]",PASS,,,2.14
-11,What is the total quantity sold?,SELECT SUM(quantity) AS total_quantity_sold FROM orders,"[(2816,)]","[(2816,)]",PASS,,,1.27
+WHERE orders.region = 'East';","[(123595.0,)]","[(123595.0,)]",PASS,,,13.43
+11,What is the total quantity sold?,SELECT SUM(quantity) FROM orders,"[(2816,)]","[(2816,)]",PASS,,,1.26
 12,What are the total sales for each product?,"SELECT products.product_name, SUM(orders.sales) AS total_sales
 FROM orders
 JOIN products ON orders.product_name = products.product_name
-GROUP BY products.product_name","[('Bookshelf', 64440.0), ('Chair', 24900.0), ('Desk', 46350.0), ('Headphones', 24525.0), ('Keyboard', 13500.0), ('Laptop', 167200.0), ('Monitor', 63000.0), ('Mouse', 5140.0), ('Office Table', 59840.0), ('Printer', 62500.0)]","[('Bookshelf', 64440.0), ('Chair', 24900.0), ('Desk', 46350.0), ('Headphones', 24525.0), ('Keyboard', 13500.0), ('Laptop', 167200.0), ('Monitor', 63000.0), ('Mouse', 5140.0), ('Office Table', 59840.0), ('Printer', 62500.0)]",PASS,,,3.28
+GROUP BY products.product_name","[('Bookshelf', 64440.0), ('Chair', 24900.0), ('Desk', 46350.0), ('Headphones', 24525.0), ('Keyboard', 13500.0), ('Laptop', 167200.0), ('Monitor', 63000.0), ('Mouse', 5140.0), ('Office Table', 59840.0), ('Printer', 62500.0)]","[('Bookshelf', 64440.0), ('Chair', 24900.0), ('Desk', 46350.0), ('Headphones', 24525.0), ('Keyboard', 13500.0), ('Laptop', 167200.0), ('Monitor', 63000.0), ('Mouse', 5140.0), ('Office Table', 59840.0), ('Printer', 62500.0)]",PASS,,,3.91
 13,Which regions share the lowest total sales?,"SELECT orders.region, SUM(orders.sales) AS total_sales
 FROM orders
 GROUP BY orders.region
 ORDER BY total_sales ASC
-LIMIT 1","[('West', 94085.0)]","[('West', 94085.0)]",PASS,,,3.07
+LIMIT 1;","[('West', 94085.0)]","[('West', 94085.0)]",PASS,,,4.11
 14,"Show the first 10 orders where sales are greater than 1000. Return exactly these columns: order_id, order_date, product_name, category, quantity, price, sales and profit. Order by order_id ascending.","SELECT order_id, order_date, product_name, category, quantity, price, sales, profit
 FROM orders
 WHERE sales > 1000
 ORDER BY order_id ASC
-LIMIT 10;","[(1, '2026-01-05', 'Laptop', 'Electronics', 2, 800.0, 1600.0, 200.0), (10, '2026-03-20', 'Laptop', 'Electronics', 3, 800.0, 2400.0, 300.0), (13, '2026-01-23', 'Laptop', 'Electronics', 7, 800.0, 5600.0, 1488.87), (14, '2026-05-15', 'Laptop', 'Electronics', 3, 800.0, 2400.0, 545.81), (15, '2026-08-07', 'Desk', 'Furniture', 8, 150.0, 1200.0, 252.4), (21, '2026-06-20', 'Desk', 'Furniture', 7, 150.0, 1050.0, 110.21), (23, '2026-08-24', 'Printer', 'Electronics', 8, 250.0, 2000.0, 288.97), (25, '2026-05-23', 'Printer', 'Electronics', 5, 250.0, 1250.0, 341.09), (31, '2026-10-03', 'Printer', 'Electronics', 9, 250.0, 2250.0, 641.51), (36, '2026-10-08', 'Desk', 'Furniture', 10, 150.0, 1500.0, 240.28)]","[(1, '2026-01-05', 'Laptop', 'Electronics', 2, 800.0, 1600.0, 200.0), (10, '2026-03-20', 'Laptop', 'Electronics', 3, 800.0, 2400.0, 300.0), (13, '2026-01-23', 'Laptop', 'Electronics', 7, 800.0, 5600.0, 1488.87), (14, '2026-05-15', 'Laptop', 'Electronics', 3, 800.0, 2400.0, 545.81), (15, '2026-08-07', 'Desk', 'Furniture', 8, 150.0, 1200.0, 252.4), (21, '2026-06-20', 'Desk', 'Furniture', 7, 150.0, 1050.0, 110.21), (23, '2026-08-24', 'Printer', 'Electronics', 8, 250.0, 2000.0, 288.97), (25, '2026-05-23', 'Printer', 'Electronics', 5, 250.0, 1250.0, 341.09), (31, '2026-10-03', 'Printer', 'Electronics', 9, 250.0, 2250.0, 641.51), (36, '2026-10-08', 'Desk', 'Furniture', 10, 150.0, 1500.0, 240.28)]",PASS,,,5.3
+LIMIT 10;","[(1, '2026-01-05', 'Laptop', 'Electronics', 2, 800.0, 1600.0, 200.0), (10, '2026-03-20', 'Laptop', 'Electronics', 3, 800.0, 2400.0, 300.0), (13, '2026-01-23', 'Laptop', 'Electronics', 7, 800.0, 5600.0, 1488.87), (14, '2026-05-15', 'Laptop', 'Electronics', 3, 800.0, 2400.0, 545.81), (15, '2026-08-07', 'Desk', 'Furniture', 8, 150.0, 1200.0, 252.4), (21, '2026-06-20', 'Desk', 'Furniture', 7, 150.0, 1050.0, 110.21), (23, '2026-08-24', 'Printer', 'Electronics', 8, 250.0, 2000.0, 288.97), (25, '2026-05-23', 'Printer', 'Electronics', 5, 250.0, 1250.0, 341.09), (31, '2026-10-03', 'Printer', 'Electronics', 9, 250.0, 2250.0, 641.51), (36, '2026-10-08', 'Desk', 'Furniture', 10, 150.0, 1500.0, 240.28)]","[(1, '2026-01-05', 'Laptop', 'Electronics', 2, 800.0, 1600.0, 200.0), (10, '2026-03-20', 'Laptop', 'Electronics', 3, 800.0, 2400.0, 300.0), (13, '2026-01-23', 'Laptop', 'Electronics', 7, 800.0, 5600.0, 1488.87), (14, '2026-05-15', 'Laptop', 'Electronics', 3, 800.0, 2400.0, 545.81), (15, '2026-08-07', 'Desk', 'Furniture', 8, 150.0, 1200.0, 252.4), (21, '2026-06-20', 'Desk', 'Furniture', 7, 150.0, 1050.0, 110.21), (23, '2026-08-24', 'Printer', 'Electronics', 8, 250.0, 2000.0, 288.97), (25, '2026-05-23', 'Printer', 'Electronics', 5, 250.0, 1250.0, 341.09), (31, '2026-10-03', 'Printer', 'Electronics', 9, 250.0, 2250.0, 641.51), (36, '2026-10-08', 'Desk', 'Furniture', 10, 150.0, 1500.0, 240.28)]",PASS,,,6.68
 15,What are the total sales in the West region?,"SELECT SUM(orders.sales) AS total_sales
 FROM orders
-WHERE orders.region = 'West'","[(94085.0,)]","[(94085.0,)]",PASS,,,2.2
+WHERE orders.region = 'West';","[(94085.0,)]","[(94085.0,)]",PASS,,,7.7

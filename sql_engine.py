@@ -2,6 +2,7 @@
 import sqlite3
 import requests
 import sqlglot
+import re
 import time
 
 from sqlglot import exp
@@ -98,6 +99,45 @@ COLUMN MEANINGS:
 """
 
     return "\n".join(schema_parts) + relationships
+
+
+# --------------------------------------------------
+# REGIONAL SALES CHECK
+# --------------------------------------------------
+
+def uses_customer_region_for_order_sales(question, sql):
+    """Detect the specific wrong-column error seen in regional-sales tests."""
+
+    question_lower = question.lower()
+
+    # Questions explicitly about customer regions are different and valid.
+    if "customer" in question_lower:
+        return False
+
+    asks_about_sales = any(
+        re.search(rf"\b{word}\b", question_lower)
+        for word in ("sales", "revenue")
+    )
+    asks_about_region = any(
+        re.search(rf"\b{word}\b", question_lower)
+        for word in ("region", "east", "west", "north", "south")
+    )
+    if not (asks_about_sales and asks_about_region):
+        return False
+
+    tree = sqlglot.parse_one(sql, read="sqlite")
+
+    # Detect both customers.region and aliases such as c.region.
+    customer_names = {
+        table.alias_or_name.lower()
+        for table in tree.find_all(exp.Table)
+        if table.name.lower() == "customers"
+    }
+    return any(
+        column.name.lower() == "region"
+        and column.table.lower() in customer_names
+        for column in tree.find_all(exp.Column)
+    )
 
 
 # --------------------------------------------------
@@ -200,6 +240,34 @@ Generate the SQLite query:
 
     # Remove Markdown code fences if present
     sql = sql.replace("```sql", "").replace("```", "").strip()
+
+    # If the model used customer region for order sales, ask for one correction.
+    if uses_customer_region_for_order_sales(question, sql):
+        correction_prompt = f"""
+The previous SQL answers an order-sales-by-region question using
+customers.region. That is incorrect for this question.
+Use orders.region to filter or group order sales.
+Do not JOIN customers for this calculation.
+
+DATABASE SCHEMA:
+{schema}
+
+QUESTION:
+{question}
+
+INCORRECT SQL:
+{sql}
+
+Return only the corrected SQLite SELECT query:
+"""
+        sql = ask_ollama(correction_prompt, max_tokens=250)
+        sql = sql.replace("```sql", "").replace("```", "").strip()
+
+        if uses_customer_region_for_order_sales(question, sql):
+            raise ValueError(
+                "Could not generate a correct regional-sales query. "
+                "The AI used customers.region instead of orders.region."
+            )
 
     return sql
 

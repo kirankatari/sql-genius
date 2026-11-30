@@ -132,6 +132,34 @@ INSERT OR IGNORE INTO products
 VALUES (?, ?, ?, ?)
 """, product_data)
 
+# FIX: Restore original 10 orders when creating a new database
+if cursor.execute(
+    "SELECT COUNT(*) FROM orders"
+).fetchone()[0] == 0:
+
+    with sqlite3.connect(
+        "file:sales_backup.db?mode=ro",
+        uri=True
+    ) as backup:
+
+        original_orders = backup.execute("""
+            SELECT
+                order_id, order_date, product_name,
+                category, quantity, price, sales,
+                profit, region
+            FROM orders
+            ORDER BY order_id
+        """).fetchall()
+
+    cursor.executemany("""
+        INSERT INTO orders (
+            order_id, order_date, product_name,
+            category, quantity, price, sales,
+            profit, region
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, original_orders)
+
 # 7. Assign customers to the original 10 orders
 cursor.execute("""
 UPDATE orders

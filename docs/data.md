@@ -1,6 +1,12 @@
 # Sales data
 
-`setup_db.py` builds `sales.db` with a fixed random seed (`random.Random(42)`), so the same script produces the same rows. The database shipped in this repository is that result. Running the script again does not add orders, because it stops at order 500.
+`setup_db.py` uses a fixed random seed (`random.Random(42)`) to generate reproducible sample sales data. When creating a fresh database, it restores the original 10 orders from `sales_backup.db` before generating the remaining orders.
+
+The rebuilt database contains 100 customers, 10 products, 500 orders, and 500 payments, with total sales of $531,395.00 and total profit of $103,698.22.
+
+Running the script again does not add duplicate orders. The database rebuild was tested successfully against the expected sales and profit totals.
+
+**Important:** Keep `sales_backup.db` alongside `setup_db.py` when rebuilding the database from scratch.
 
 Readable copies of the totals are in `data/`.
 
@@ -136,4 +142,6 @@ ORDER BY orders DESC, customers.customer_name;
 
 Eight of the original orders keep the region they were given before a customer was attached. `setup_db.py` sets `customer_id` on orders 1 through 10, and it does not rewrite `orders.region`. Orders 2, 3, 4, 5, 6, 7, 9, and 10 disagree with that customer's region. The other 492 orders copy the customer region when they are created.
 
-`evaluate.py` and `evaluate_extended.py` still expect the original 10-order database: 10 orders, $7,750 sales, $1,350 profit, and 5 products. Those figures are in `sales_backup.db`, which has only the `orders` table. The tests compare against `sales.db`, so exact-match checks fail on the current 500-order data even when the SQL is right.
+`evaluate.py` and `evaluate_extended.py` have been updated to evaluate the current 500-order database. Their expected results include 500 orders, $531,395 in total sales, $103,698.22 in total profit, and 10 distinct products.
+
+The original 10-order database is preserved separately in `sales_backup.db`. Evaluation tests should use the current `sales.db` and its corresponding expected values.
